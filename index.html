@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C 포인터 완전 기초</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Gmarket+Sans:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0e14;
+    --surface: #13151f;
+    --surface2: #1a1d2a;
+    --border: #252837;
+    --accent: #64ffda;
+    --accent2: #ff6b6b;
+    --accent3: #ffd93d;
+    --accent4: #a78bfa;
+    --text: #e2e8f0;
+    --text-dim: #7c8db0;
+    --text-faint: #3d4560;
+    --code-bg: #0a0c12;
+    --green: #4ade80;
+    --sidebar-w: 280px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Gmarket Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    overflow: hidden;
+    height: 100vh;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: var(--sidebar-w);
+    min-width: var(--sidebar-w);
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    z-index: 10;
+  }
+
+  .sidebar-header {
+    padding: 24px 20px 18px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    font-weight: 500;
+    margin-bottom: 6px;
+  }
+
+  .sidebar-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  .progress-bar-wrap {
+    margin-top: 14px;
+    background: var(--border);
+    border-radius: 99px;
+    height: 4px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent4));
+    border-radius: 99px;
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+
+  .progress-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  .chapter-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 0;
+  }
+
+  .chapter-list::-webkit-scrollbar { width: 4px; }
+  .chapter-list::-webkit-scrollbar-track { background: transparent; }
+  .chapter-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .chapter-group-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    padding: 12px 20px 4px;
+  }
+
+  .chapter-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 20px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border-radius: 0;
+    position: relative;
+  }
+
+  .chapter-item:hover { background: var(--surface2); }
+
+  .chapter-item.active {
+    background: rgba(100, 255, 218, 0.06);
+  }
+
+  .chapter-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    border-radius: 0 2px 2px 0;
+  }
+
+  .ch-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    color: var(--text-dim);
+    flex-shrink: 0;
+    transition: all 0.2s;
+  }
+
+  .chapter-item.done .ch-dot {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+
+  .chapter-item.active .ch-dot {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .ch-text {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.3;
+    font-weight: 300;
+  }
+
+  .chapter-item.active .ch-text { color: var(--text); font-weight: 500; }
+  .chapter-item.done .ch-text { color: var(--text-dim); }
+
+  /* ── MAIN ── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .topbar {
+    height: 52px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 32px;
+    gap: 16px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .topbar-chapter {
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+
+  .topbar-title {
+    font-size: 14px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .topbar-sep { color: var(--text-faint); }
+
+  .content-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 40px 48px;
+    max-width: 820px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .content-area::-webkit-scrollbar { width: 6px; }
+  .content-area::-webkit-scrollbar-track { background: transparent; }
+  .content-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── CHAPTER CONTENT ── */
+  .chapter-header {
+    margin-bottom: 32px;
+    animation: fadeUp 0.4s ease forwards;
+  }
+
+  .chapter-num {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .chapter-title-big {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  .section {
+    margin-bottom: 28px;
+    animation: fadeUp 0.4s ease forwards;
+    opacity: 0;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .section:nth-child(1) { animation-delay: 0.05s; }
+  .section:nth-child(2) { animation-delay: 0.1s; }
+  .section:nth-child(3) { animation-delay: 0.15s; }
+  .section:nth-child(4) { animation-delay: 0.2s; }
+  .section:nth-child(5) { animation-delay: 0.25s; }
+
+  .section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent3);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  p {
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--text-dim);
+    font-weight: 300;
+    margin-bottom: 12px;
+  }
+
+  strong { color: var(--text); font-weight: 700; }
+
+  /* ── CODE BLOCK ── */
+  .code-block {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 16px 0;
+    position: relative;
+  }
+
+  .code-header {
+    background: var(--surface2);
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .code-dots {
+    display: flex;
+    gap: 6px;
+  }
+
+  .code-dots span {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+  }
+
+  .code-dots span:nth-child(1) { background: #ff5f57; }
+  .code-dots span:nth-child(2) { background: #ffbd2e; }
+  .code-dots span:nth-child(3) { background: #28c840; }
+
+  .code-lang {
+    font-size: 11px;
+    color: var(--text-faint);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 1px;
+  }
+
+  pre {
+    font-family: 'DM Mono', monospace;
+    font-size: 13.5px;
+    line-height: 1.7;
+    padding: 18px 20px;
+    overflow-x: auto;
+    color: var(--text);
+  }
+
+  .kw { color: #c792ea; }   /* keyword */
+  .ty { color: #82aaff; }   /* type */
+  .fn { color: var(--accent); }  /* function */
+  .st { color: var(--accent3); } /* string */
+  .cm { color: var(--text-faint); font-style: italic; } /* comment */
+  .nu { color: #f78c6c; }   /* number */
+  .op { color: var(--accent2); } /* operator / symbol */
+  .va { color: #e2e8f0; }   /* variable */
+
+  /* ── MEMORY VISUAL ── */
+  .memory-visual {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin: 16px 0;
+    display: flex;
+    gap: 32px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .mem-col { flex: 1; min-width: 180px; }
+
+  .mem-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .mem-cell {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 8px;
+    animation: fadeUp 0.3s ease forwards;
+    opacity: 0;
+  }
+
+  .mem-addr {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text-faint);
+    width: 60px;
+  }
+
+  .mem-box {
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    min-width: 70px;
+    text-align: center;
+    background: var(--surface2);
+    transition: all 0.3s;
+  }
+
+  .mem-box.highlight {
+    border-color: var(--accent);
+    background: rgba(100, 255, 218, 0.08);
+    box-shadow: 0 0 12px rgba(100, 255, 218, 0.15);
+  }
+
+  .mem-box.ptr {
+    border-color: var(--accent4);
+    color: var(--accent4);
+    background: rgba(167, 139, 250, 0.08);
+  }
+
+  .mem-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-left: 10px;
+  }
+
+  /* ── INTERACTIVE QUIZ ── */
+  .quiz-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    margin: 20px 0;
+  }
+
+  .quiz-question {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 8px;
+    line-height: 1.5;
+  }
+
+  .quiz-sub {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 18px;
+  }
+
+  .quiz-code {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.7;
+    margin-bottom: 18px;
+  }
+
+  .quiz-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .quiz-option {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    color: var(--text-dim);
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .quiz-option:hover {
+    border-color: var(--accent4);
+    color: var(--text);
+  }
+
+  .quiz-option.correct {
+    border-color: var(--green);
+    background: rgba(74, 222, 128, 0.1);
+    color: var(--green);
+  }
+
+  .quiz-option.wrong {
+    border-color: var(--accent2);
+    background: rgba(255, 107, 107, 0.1);
+    color: var(--accent2);
+  }
+
+  .quiz-feedback {
+    margin-top: 14px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+    display: none;
+  }
+
+  .quiz-feedback.show { display: block; animation: fadeUp 0.3s ease; }
+  .quiz-feedback.ok { background: rgba(74, 222, 128, 0.08); border: 1px solid rgba(74, 222, 128, 0.3); color: var(--green); }
+  .quiz-feedback.fail { background: rgba(255, 107, 107, 0.08); border: 1px solid rgba(255, 107, 107, 0.3); color: var(--accent2); }
+
+  /* ── INFO CARD ── */
+  .info-card {
+    background: rgba(100, 255, 218, 0.04);
+    border: 1px solid rgba(100, 255, 218, 0.15);
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin: 14px 0;
+  }
+
+  .info-card.warn {
+    background: rgba(255, 217, 61, 0.04);
+    border-color: rgba(255, 217, 61, 0.2);
+  }
+
+  .info-card.error {
+    background: rgba(255, 107, 107, 0.04);
+    border-color: rgba(255, 107, 107, 0.2);
+  }
+
+  .info-card-title {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .info-card.warn .info-card-title { color: var(--accent3); }
+  .info-card.error .info-card-title { color: var(--accent2); }
+
+  .info-card p { margin-bottom: 0; font-size: 14px; }
+
+  /* ── POINTER TABLE ── */
+  .ptr-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    margin: 16px 0;
+  }
+
+  .ptr-table th {
+    background: var(--surface2);
+    color: var(--text-dim);
+    font-weight: 500;
+    padding: 10px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .ptr-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .ptr-table tr:last-child td { border-bottom: none; }
+
+  .ptr-table td:first-child { color: var(--accent4); }
+
+  /* ── INTERACTIVE DEMO ── */
+  .demo-box {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    margin: 20px 0;
+  }
+
+  .demo-header {
+    background: var(--surface2);
+    padding: 12px 18px;
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .demo-run-btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    padding: 5px 14px;
+    border-radius: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.5px;
+    transition: opacity 0.2s;
+  }
+
+  .demo-run-btn:hover { opacity: 0.85; }
+
+  .demo-code {
+    padding: 16px 18px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .demo-output {
+    padding: 14px 18px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--green);
+    display: none;
+    line-height: 1.7;
+  }
+
+  .demo-output.visible { display: block; animation: fadeUp 0.3s ease; }
+
+  .demo-output-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  /* ── STEP GUIDE ── */
+  .steps {
+    margin: 16px 0;
+  }
+
+  .step-item {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    margin-bottom: 14px;
+  }
+
+  .step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--accent4);
+    color: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .step-text {
+    font-size: 14px;
+    color: var(--text-dim);
+    line-height: 1.7;
+    font-weight: 300;
+    padding-top: 2px;
+  }
+
+  /* ── BOTTOM NAV ── */
+  .bottom-nav {
+    border-top: 1px solid var(--border);
+    padding: 16px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+    flex-shrink: 0;
+    max-width: 820px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .nav-btn {
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    color: var(--text-dim);
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-family: 'Gmarket Sans', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .nav-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .nav-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+
+  .nav-btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+  }
+
+  .nav-btn.primary:hover:not(:disabled) {
+    opacity: 0.9;
+    color: var(--bg);
+  }
+
+  .nav-counter {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+
+  /* Inline code */
+  code {
+    font-family: 'DM Mono', monospace;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 13px;
+    color: var(--accent);
+  }
+
+  .tag {
+    display: inline-block;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    margin: 2px;
+  }
+
+  ul.styled {
+    list-style: none;
+    padding: 0;
+    margin: 8px 0 16px;
+  }
+
+  ul.styled li {
+    font-size: 14px;
+    color: var(--text-dim);
+    padding: 6px 0 6px 18px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  ul.styled li:last-child { border-bottom: none; }
+
+  ul.styled li::before {
+    content: '→';
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+    font-size: 12px;
+  }
+
+  .hidden { display: none !important; }
+
+  /* bottom nav wrapper */
+  .bottom-nav-wrapper {
+    flex-shrink: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">C Language</div>
+    <div class="sidebar-title">포인터<br>완전 기초</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressFill"></div>
+    </div>
+    <div class="progress-label" id="progressLabel">0 / 7 완료</div>
+  </div>
+
+  <div class="chapter-list" id="chapterList">
+    <!-- generated by JS -->
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <span class="topbar-chapter" id="topChNum">챕터 1</span>
+    <span class="topbar-sep">·</span>
+    <span class="topbar-title" id="topTitle">포인터란 무엇인가?</span>
+  </div>
+
+  <div class="content-area" id="contentArea">
+    <!-- rendered by JS -->
+  </div>
+
+  <div class="bottom-nav-wrapper">
+    <div class="bottom-nav">
+      <button class="nav-btn" id="prevBtn" onclick="navigate(-1)">← 이전</button>
+      <span class="nav-counter" id="navCounter">1 / 7</span>
+      <button class="nav-btn primary" id="nextBtn" onclick="navigate(1)">다음 →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const chapters = [
+  {
+    title: "포인터란 무엇인가?",
+    short: "포인터 개념",
+    content: () => `
+      <div class="chapter-header">
+        <div class="chapter-num">Chapter 01</div>
+        <div class="chapter-title-big">포인터란 무엇인가?</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">핵심 개념</div>
+        <p>포인터는 <strong>메모리 주소를 저장하는 변수</strong>야. 일반 변수가 값을 저장한다면, 포인터는 그 값이 저장된 <strong>위치(주소)</strong>를 저장해.</p>
+        <div class="info-card">
+          <div class="info-card-title">💡 핵심 한 줄</div>
+          <p>포인터는 <strong>"값 그 자체"</strong>가 아니라 <strong>"그 값이 저장된 위치"</strong>를 다루는 도구다.</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">메모리 구조 시각화</div>
+        <p>아래는 <code>int a = 10;</code>과 <code>int *p = &a;</code>를 실행했을 때 메모리 상태야.</p>
+        <div class="memory-visual">
+          <div class="mem-col">
+            <div class="mem-label">메모리</div>
+            <div class="mem-cell" style="animation-delay:0.1s">
+              <div class="mem-addr">0x1000</div>
+              <div class="mem-box highlight">10</div>
+              <div class="mem-name">← a</div>
+            </div>
+            <div class="mem-cell" style="animation-delay:0.2s">
+              <div class="mem-addr">0x1004</div>
+              <div class="mem-box ptr">0x1000</div>
+              <div class="mem-name">← p</div>
+            </div>
+          </div>
+          <div class="mem-col">
+            <div class="mem-label">해석</div>
+            <table class="ptr-table">
+              <tr><th>표현</th><th>값</th></tr>
+              <tr><td>a</td><td style="color:var(--accent)">10</td></tr>
+              <tr><td>&a</td><td style="color:var(--accent3)">0x1000 (주소)</td></tr>
+              <tr><td>p</td><td style="color:var(--accent3)">0x1000 (주소)</td></tr>
+              <tr><td>*p</td><td style="color:var(--accent)">10 (값)</td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">포인터를 쓰는 이유</div>
+        <ul class="styled">
+          <li>변수의 원본값을 직접 바꾸기 위해</li>
+          <li>배열과 문자열을 효율적으로 다루기 위해</li>
+          <li>함수에서 여러 값을 동시에 처리하기 위해</li>
+          <li>동적 메모리(malloc) 사용을 위해</li>
+          <li>연결리스트 같은 자료구조를 만들기 위해</li>
+        </ul>
+      </div>
+
+      <div class="section">
+        <div class="section-title">🧠 확인 퀴즈</div>
+        <div class="quiz-box" id="q1">
+          <div class="quiz-question">포인터 변수가 저장하는 것은?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" onclick="checkQuiz('q1',this,'wrong','정답은 <strong>메모리 주소</strong>야! 값 자체가 아닌, 값이 저장된 위치를 저장해.')">값 자체</button>
+            <button class="quiz-option" onclick="checkQuiz('q1',this,'correct','맞아! 포인터는 메모리 주소를 저장하는 변수야.')">메모리 주소</button>
+            <button class="quiz-option" onclick="checkQuiz('q1',this,'wrong','정답은 <strong>메모리 주소</strong>야! 데이터 타입 정보는 포인터 선언 시 결정되지, 저장되지는 않아.')">데이터 타입</button>
+          </div>
+          <div class="quiz-feedback" id="q1-fb"></div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: "핵심 연산자 & 와 *",
+    short: "& 와 * 연산자",
+    content: () => `
+      <div class="chapter-header">
+        <div class="chapter-num">Chapter 02</div>
+        <div class="chapter-title-big">핵심 연산자<br>& 와 *</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">& : 주소 연산자</div>
+        <p><code>&</code>는 변수 앞에 붙여서 <strong>그 변수의 메모리 주소</strong>를 가져오는 연산자야.</p>
+        <div class="code-block">
+          <div class="code-header"><div class="code-dots"><span></span><span></span><span></span></div><div class="code-lang">C</div></div>
+          <pre><span class="ty">int</span> <span class="va">a</span> = <span class="nu">10</span>;
+printf(<span class="st">"%p\n"</span>, <span class="op">&</span><span class="va">a</span>);  <span class="cm">// a의 주소 출력 예: 0x7fff1234</span></pre>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">* : 역참조 연산자</div>
+        <p><code>*</code>는 포인터가 가리키는 주소로 이동해서 <strong>실제 값을 꺼내는</strong> 연산자야.</p>
+        <div class="code-block">
+          <div class="code-header"><div class="code-dots"><span></span><span></span><span></span></div><div class="code-lang">C</div></div>
+          <pre><span class="ty">int</span> <span class="va">a</span> = <span class="nu">10</span>;
+<span class="ty">int</span> <span class="op">*</span><span class="va">p</span> = <span class="op">&</span><span class="va">a</span>;      <span class="cm">// p에 a의 주소 저장</span>
+printf(<span class="st">"%d\n"</span>, <span class="op">*</span><span class="va">p</span>); <span class="cm">// p가 가리키는 값 → 10</span></pre>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">정리</div>
+          <p><code>p</code> = 주소 &nbsp;|&nbsp; <code>*p</code> = 그 주소에 들어있는 값</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">포인터 선언 읽는 법</div>
+        <table class="ptr-table">
+          <tr><th>선언</th><th>의미</th></tr>
+          <tr><td>int *p;</td><td>p는 int형 데이터를 가리키는 포인터</td></tr>
+          <tr><td>char *p;</td><td>p는 char형 데이터를 가리키는 포인터</td></tr>
+          <tr><td>double *p;</td><td>p는 double형 데이터를 가리키는 포인터</td></tr>
+        </table>
+        <p style="font-size:13px;margin-top:8px">자료형이 중요한 이유: 역참조 시 <strong>몇 바이트를 읽을지</strong> 결정하기 때문이야.</p>
+      </div>
+
+      <div class="section">
+        <div class="section-title">실행 데모</div>
+        <div class="demo-box">
+          <div class="demo-header">
+            <span>예제 실행하기</span>
+            <button class="demo-run-btn" onclick="runDemo('demo1')">▶ 실행</button>
+          </div>
+          <div class="demo-code">
+<span class="kw">#include</span> <span class="st">&lt;stdio.h&gt;</span>
+
+<span class="ty">int</span> <span class="fn">main</span>() {
+    <span class="ty">int</span> <span class="va">a</span> = <span class="nu">10</span>;
+    <span class="ty">int</span> <span class="op">*</span><span class="va">p</span> = <span class="op">&</span><span class="va">a</span>;
+
+    printf(<span class="st">"a의 값: %d\n"</span>, <span class="va">a</span>);
+    printf(<span class="st">"a의 주소: %p\n"</span>, <span class="op">&</span><span class="va">a</span>);
+    printf(<span class="st">"p에 저장된 주소: %p\n"</span>, <span class="va">p</span>);
+    printf(<span class="st">"p가 가리키는 값: %d\n"</span>, <span class="op">*</span><span class="va">p</span>);
+}</div>
+          <div class="demo-output" id="demo1-out">
+            <div class="demo-output-label">출력 결과</div>
+            a의 값: 10<br>
+            a의 주소: 0x7fff5a3c1234<br>
+            p에 저장된 주소: 0x7fff5a3c1234 ← 같음!<br>
+            p가 가리키는 값: 10
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">🧠 확인 퀴즈</div>
+        <div class="quiz-box" id="q2">
+          <div class="quiz-question">다음 코드에서 <code>*p</code>의 값은?</div>
+          <div class="quiz-code">int a = 42;<br>int *p = &a;</div>
+          <div class="quiz-options">
+            <button class="quiz-option" onclick="checkQuiz('q2',this,'wrong','p는 a의 주소야. &a가 맞아. *p는 그 주소가 가리키는 값이야.')">주소값</button>
+            <button class="quiz-option" onclick="checkQuiz('q2',this,'correct','맞아! *p는 p가 가리키는 주소에 있는 값, 즉 a의 값 42야.')">42</button>
+            <button class="quiz-option" onclick="checkQuiz('q2',this,'wrong','p 자체가 주소이고, *p가 그 주소에 있는 값이야.')">p의 주소</button>
+          </div>
+          <div class="quiz-feedback" id="q2-fb"></div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: "포인터로 값 변경하기",
+    short: "값 변경",
+    content: () => `
+      <div class="chapter-header">
+        <div class="chapter-num">Chapter 03</div>
+        <div class="chapter-title-big">포인터로<br>값 변경하기</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">원본값 수정</div>
+        <p>포인터를 이용하면 다른 변수의 원본값을 직접 바꿀 수 있어. <code>*p = 30;</code>은 사실상 <code>a = 30;</code>과 같아.</p>
+        <div class="demo-box">
+          <div class="demo-header">
+            <span>값 변경 예제</span>
+            <button class="demo-run-btn" onclick="runDemo('demo2')">▶ 실행</button>
+          </div>
+          <div class="demo-code">
+<span class="ty">int</span> <span class="va">a</span> = <span class="nu">10</span>;
+<span class="ty">int</span> <span class="op">*</span><span class="va">p</span> = <span class="op">&</span><span class="va">a</span>;
+
+printf(<span class="st">"변경 전 a = %d\n"</span>, <span class="va">a</span>);
+
+<span class="op">*</span><span class="va">p</span> = <span class="nu">30</span>;   <span class="cm">// a가 저장된 곳에 30 저장</span>
+
+printf(<span class="st">"변경 후 a = %d\n"</span>, <span class="va">a</span>);</div>
+          <div class="demo-output" id="demo2-out">
+            <div class="demo-output-label">출력 결과</div>
+            변경 전 a = 10<br>
+            변경 후 a = 30
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">왜 바뀌는가?</div>
+        <div class="steps">
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div class="step-text"><code>p</code>는 <code>a</code>의 주소 <code>0x1000</code>을 저장하고 있어</div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div class="step-text"><code>*p = 30</code>은 "주소 <code>0x1000</code>이 가리키는 곳에 30을 써라" 라는 명령이야</div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div class="step-text">주소 <code>0x1000</code>은 바로 <code>a</code>가 저장된 곳 → <code>a</code>가 30으로 바뀌는 거야!</div>
+          </div>
+        </div>
+        <div class="info-card">
+          <div class="info-card-title">핵심</div>
+          <p><code>*p = 30;</code> 은 <strong>a = 30;</strong> 과 완전히 동일한 효과야</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">🧠 확인 퀴즈</div>
+        <div class="quiz-box" id="q3">
+          <div class="quiz-question">아래 코드 실행 후 <code>a</code>의 값은?</div>
+          <div class="quiz-code">int a = 10;<br>int *p = &a;<br>*p = 20;<br>*p = 50;</div>
+          <div class="quiz-options">
+            <button class="quiz-option" onclick="checkQuiz('q3',this,'wrong','*p = 20으로 20이 됐다가, 다시 *p = 50으로 덮어써져!')">20</button>
+            <button class="quiz-option" onclick="checkQuiz('q3',this,'correct','맞아! *p = 50이 마지막으로 실행되어 a는 50이 돼.')">50</button>
+            <button class="quiz-option" onclick="checkQuiz('q3',this,'wrong','포인터로 a의 원본이 직접 수정돼. 10은 처음 초기화 값이었어.')">10</button>
+          </div>
+          <div class="quiz-feedback" id="q3-fb"></div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: "함수와 포인터",
+    short: "함수 & 포인터",
+    content: () => `
+      <div class="chapter-header">
+        <div class="chapter-num">Chapter 04</div>
+        <div class="chapter-title-big">함수와<br>포인터</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">값 전달 vs 주소 전달</div>
+        <p>C언어에서 함수에 변수를 넘기면 <strong>기본적으로 값만 복사</strong>해서 넘겨. 그래서 함수 안에서 바꿔도 원본은 안 바뀌어.</p>
+      </div>
+
+      <div class="section">
+        <div class="section-title">실패 예시 — 값만 넘길 때</div>
+        <div class="demo-box">
+          <div class="demo-header">
+            <span>원본 안 바뀌는 경우</span>
+            <button class="demo-run-btn" onclick="runDemo('demo3')">▶ 실행</button>
+          </div>
+          <div class="demo-code">
+<span class="ty">void</span> <span class="fn">change</span>(<span class="ty">int</span> <span class="va">x</span>) {
+    <span class="va">x</span> = <span class="nu">100</span>;  <span class="cm">// 복사본만 변경됨</span>
+}
+
+<span class="ty">int</span> <span class="fn">main</span>() {
+    <span class="ty">int</span> <span class="va">a</span> = <span class="nu">10</span>;
+    <span class="fn">change</span>(<span class="va">a</span>);    <span class="cm">// a의 복사본을 전달</span>
+    printf(<span class="st">"%d\n"</span>, <span class="va">a</span>);
+}</div>
+          <div class="demo-output" id="demo3-out">
+            <div class="demo-output-label">출력 결과</div>
+            10 ← 바뀌지 않음!
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">성공 예시 — 주소를 넘길 때</div>
+        <div class="demo-box">
+          <div class="demo-header">
+            <span>포인터로 원본 변경</span>
+            <button class="demo-run-btn" onclick="runDemo('demo4')">▶ 실행</button>
+          </div>
+          <div class="demo-code">
+<span class="ty">void</span> <span class="fn">change</span>(<span class="ty">int</span> <span class="op">*</span><span class="va">x</span>) {
+    <span class="op">*</span><span class="va">x</span> = <span class="nu">100</span>;  <span class="cm">// 원본 변수를 직접 변경</span>
+}
+
+<span class="ty">int</span> <span class="fn">main</span>() {
+    <span class="ty">int</span> <span class="va">a</span> = <span class="nu">10</span>;
+    <span class="fn">change</span>(<span class="op">&</span><span class="va">a</span>);   <span class="cm">// a의 주소를 전달</span>
+    printf(<span class="st">"%d\n"</span>, <span class="va">a</span>);
+}</div>
+          <div class="demo-output" id="demo4-out">
+            <div class="demo-output-label">출력 결과</div>
+            100 ← 원본이 변경됨!
+          </div>
+        </div>
+        <div class="steps" style="margin-top:16px">
+          <div class="step-item"><div class="step-num">1</div><div class="step-text"><code>change(&a)</code> → a의 주소를 함수에 전달</div></div>
+          <div class="step-item"><div class="step-num">2</div><div class="step-text"><code>x</code>는 그 주소를 받아서 저장</div></div>
+          <div class="step-item"><div class="step-num">3</div><div class="step-text"><code>*x = 100</code> → 주소가 가리키는 원본 a를 100으로 수정</div></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">swap 예제 — 두 수 바꾸기</div>
+        <div class="demo-box">
+          <div class="demo-header">
+            <span>swap 함수</span>
+            <button class="demo-run-btn" onclick="runDemo('demo5')">▶ 실행</button>
+          </div>
+          <div class="demo-code">
+<span class="ty">void</span> <span class="fn">swap</span>(<span class="ty">int</span> <span class="op">*</span><span class="va">a</span>, <span class="ty">int</span> <span class="op">*</span><span class="va">b</span>) {
+    <span class="ty">int</span> <span class="va">temp</span> = <span class="op">*</span><span class="va">a</span>;
+    <span class="op">*</span><span class="va">a</span> = <span class="op">*</span><span class="va">b</span>;
+    <span class="op">*</span><span class="va">b</span> = <span class="va">temp</span>;
+}
+
+<span class="ty">int</span> <span class="fn">main</span>() {
+    <span class="ty">int</span> <span class="va">x</span> = <span class="nu">3</span>, <span class="va">y</span> = <span class="nu">7</span>;
+    <span class="fn">swap</span>(<span class="op">&</span><span class="va">x</span>, <span class="op">&</span><span class="va">y</span>);
+    printf(<span class="st">"x=%d, y=%d\n"</span>, <span class="va">x</span>, <span class="va">y</span>);
+}</div>
+          <div class="demo-output" id="demo5-out">
+            <div class="demo-output-label">출력 결과</div>
+            x=7, y=3 ← 성공적으로 교환됨!
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">🧠 확인 퀴즈</div>
+        <div class="quiz-box" id="q4">
+          <div class="quiz-question">함수에서 원본 변수를 수정하려면?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" onclick="checkQuiz('q4',this,'wrong','값을 넘기면 복사본만 전달돼서 원본이 바뀌지 않아.')">값(int x)을 넘긴다</button>
+            <button class="quiz-option" onclick="checkQuiz('q4',this,'correct','맞아! 주소(&a)를 넘기고, 함수 매개변수를 포인터(int *x)로 받아야 원본을 수정할 수 있어.')">주소(&a)를 넘기고 포인터(int *x)로 받는다</button>
+            <button class="quiz-option" onclick="checkQuiz('q4',this,'wrong','전역변수를 쓰는 방법도 있지만, 포인터가 표준적인 방법이야.')">전역변수를 사용한다</button>
+          </div>
+          <div class="quiz-feedback" id="q4-fb"></div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: "포인터와 배열",
+    short: "배열 & 포인터",
+    content: () => `
+      <div class="chapter-header">
+        <div class="chapter-num">Chapter 05</div>
+        <div class="chapter-title-big">포인터와<br>배열</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">배열 이름 = 첫 원소 주소</div>
+        <p>배열 이름은 <strong>배열의 첫 번째 원소 주소</strong>처럼 동작해. 즉 <code>arr</code>와 <code>&arr[0]</code>는 같아.</p>
+        <div class="code-block">
+          <div class="code-header"><div class="code-dots"><span></span><span></span><span></span></div><div class="code-lang">C</div></div>
+          <pre><span class="ty">int</span> <span class="va">arr</span>[<span class="nu">3</span>] = {<span class="nu">10</span>, <span class="nu">20</span>, <span class="nu">30</span>};
+
+arr       <span class="cm">== &arr[0]   // 첫 원소 주소</span>
+<span class="op">*</span>arr      <span class="cm">== arr[0]   // 첫 원소 값 (10)</span>
+<span class="op">*</span>(arr<span class="op">+</span><span class="nu">1</span>)  <span class="cm">== arr[1]   // 두 번째 원소 (20)</span></pre>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">메모리 구조</div>
+        <div class="memory-visual">
+          <div class="mem-col">
+            <div class="mem-label">메모리 배치</div>
+            <div class="mem-cell" style="animation-delay:0.05s">
+              <div class="mem-addr">0x100</div>
+              <div class="mem-box highlight">10</div>
+              <div class="mem-name">arr[0]</div>
+            </div>
+            <div class="mem-cell" style="animation-delay:0.1s">
+              <div class="mem-addr">0x104</div>
+              <div class="mem-box">20</div>
+              <div class="mem-name">arr[1]</div>
+            </div>
+            <div class="mem-cell" style="animation-delay:0.15s">
+              <div class="mem-addr">0x108</div>
+              <div class="mem-box">30</div>
+              <div class="mem-name">arr[2]</div>
+            </div>
+          </div>
+          <div class="mem-col">
+            <div class="mem-label">포인터 연산</div>
+            <table class="ptr-table">
+              <tr><th>표현</th><th>결과</th></tr>
+              <tr><td>arr[0]</td><td style="color:var(--accent)">10</td></tr>
+              <tr><td>*(arr+1)</td><td style="color:var(--accent)">20</td></tr>
+              <tr><td>*(arr+2)</td><td style="color:var(--accent)">30</td></tr>
+            </table>
+            <div class="info-card" style="margin-top:12px">
+              <div class="info-card-title">원리</div>
+              <p><code>arr[i]</code>는 내부적으로 <code>*(arr + i)</code>와 같아!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">포인터로 배열 순회하기</div>
+        <div class="demo-box">
+          <div class="demo-header">
+            <span>배열 전체 출력</span>
+            <button class="demo-run-btn" onclick="runDemo('demo6')">▶ 실행</button>
+          </div>
+          <div class="demo-code">
+<span class="ty">int</span> <span class="va">arr</span>[<span class="nu">5</span>] = {<span class="nu">1</span>, <span class="nu">2</span>, <span class="nu">3</span>, <span class="nu">4</span>, <span class="nu">5</span>};
+<span class="ty">int</span> <span class="op">*</span><span class="va">p</span> = <span class="va">arr</span>;
+<span class="ty">int</span> <span class="va">i</span>;
+
+<span class="kw">for</span> (<span class="va">i</span> = <span class="nu">0</span>; <span class="va">i</span> < <span class="nu">5</span>; <span class="va">i</span>++) {
+    printf(<span class="st">"%d "</span>, <span class="op">*</span>(<span class="va">p</span> + <span class="va">i</span>));
+}</div>
+          <div class="demo-output" id="demo6-out">
+            <div class="demo-output-label">출력 결과</div>
+            1 2 3 4 5
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">포인터 이동 크기</div>
+        <p>포인터를 1 증가시키면 <strong>가리키는 자료형 크기</strong>만큼 주소가 이동해.</p>
+        <table class="ptr-table">
+          <tr><th>포인터 타입</th><th>p+1 이동량</th></tr>
+          <tr><td>int *p</td><td>4바이트 이동</td></tr>
+          <tr><td>char *p</td><td>1바이트 이동</td></tr>
+          <tr><td>double *p</td><td>8바이트 이동</td></tr>
+        </table>
+      </div>
+
+      <div class="section">
+        <div class="section-title">🧠 확인 퀴즈</div>
+        <div class="quiz-box" id="q5">
+          <div class="quiz-question">아래 코드의 출력값은?</div>
+          <div class="quiz-code">int arr[3] = {1, 2, 3};<br>int *p = arr;<br>printf("%d", *(p + 1));</div>
+          <div class="quiz-options">
+            <button class="quiz-option" onclick="checkQuiz('q5',this,'wrong','*p는 arr[0]=1이야. p+1은 arr[1]을 가리켜.')">1</button>
+            <button class="quiz-option" onclick="checkQuiz('q5',this,'correct','맞아! p는 arr[0]을 가리키고, p+1은 arr[1]을 가리켜. *(p+1) = arr[1] = 2야.')">2</button>
+            <button class="quiz-option" onclick="checkQuiz('q5',this,'wrong','p+2가 arr[2]=3을 가리켜. p+1은 arr[1]=2야.')">3</button>
+          </div>
+          <div class="quiz-feedback" id="q5-fb"></div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: "포인터와 문자열",
+    short: "문자열 & 포인터",
+    content: () => `
+      <div class="chapter-header">
+        <div class="chapter-num">Chapter 06</div>
+        <div class="chapter-title-big">포인터와<br>문자열</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">문자열의 구조</div>
+        <p>C언어 문자열은 <strong>문자 배열</strong>이야. 끝에 <code>'\\0'</code>(null 문자)가 자동으로 붙어.</p>
+        <div class="memory-visual">
+          <div class="mem-col">
+            <div class="mem-label">"hello" 메모리 구조</div>
+            <div class="mem-cell" style="animation-delay:0.05s">
+              <div class="mem-addr">0x200</div>
+              <div class="mem-box highlight">'h'</div>
+              <div class="mem-name">str[0]</div>
+            </div>
+            <div class="mem-cell" style="animation-delay:0.1s">
+              <div class="mem-addr">0x201</div>
+              <div class="mem-box">'e'</div>
+              <div class="mem-name">str[1]</div>
+            </div>
+            <div class="mem-cell" style="animation-delay:0.15s">
+              <div class="mem-addr">0x202</div>
+              <div class="mem-box">'l'</div>
+              <div class="mem-name">str[2]</div>
+            </div>
+            <div class="mem-cell" style="animation-delay:0.2s">
+              <div class="mem-addr">0x203</div>
+              <div class="mem-box">'l'</div>
+              <div class="mem-name">str[3]</div>
+            </div>
+            <div class="mem-cell" style="animation-delay:0.25s">
+              <div class="mem-addr">0x204</div>
+              <div class="mem-box">'o'</div>
+              <div class="mem-name">str[4]</div>
+            </div>
+            <div class="mem-cell" style="animation-delay:0.3s">
+              <div class="mem-addr">0x205</div>
+              <div class="mem-box" style="color:var(--accent2)">'\\0'</div>
+              <div class="mem-name" style="color:var(--accent2)">끝 표시</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">문자열 순회하기</div>
+        <div class="demo-box">
+          <div class="demo-header">
+            <span>한 글자씩 출력</span>
+            <button class="demo-run-btn" onclick="runDemo('demo7')">▶ 실행</button>
+          </div>
+          <div class="demo-code">
+<span class="ty">char</span> <span class="va">str</span>[] = <span class="st">"hello"</span>;
+<span class="ty">char</span> <span class="op">*</span><span class="va">p</span> = <span class="va">str</span>;
+
+<span class="kw">while</span> (<span class="op">*</span><span class="va">p</span> != <span class="st">'\0'</span>) {
+    printf(<span class="st">"%c\n"</span>, <span class="op">*</span><span class="va">p</span>);
+    <span class="va">p</span><span class="op">++</span>;   <span class="cm">// 다음 문자로 이동</span>
+}</div>
+          <div class="demo-output" id="demo7-out">
+            <div class="demo-output-label">출력 결과</div>
+            h<br>e<br>l<br>l<br>o
+          </div>
+        </div>
+        <div class="steps" style="margin-top:16px">
+          <div class="step-item"><div class="step-num">1</div><div class="step-text"><code>*p</code>는 현재 위치의 문자를 읽어</div></div>
+          <div class="step-item"><div class="step-num">2</div><div class="step-text"><code>p++</code>로 포인터를 다음 문자로 이동</div></div>
+          <div class="step-item"><div class="step-num">3</div><div class="step-text"><code>\\0</code>을 만나면 문자열 끝 → 루프 종료</div></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">🧠 확인 퀴즈</div>
+        <div class="quiz-box" id="q6">
+          <div class="quiz-question">문자열 순회 시 반복을 멈추는 조건은?</div>
+          <div class="quiz-options">
+            <button class="quiz-option" onclick="checkQuiz('q6',this,'wrong','문자열 길이는 strlen()으로 구할 수 있지만, 포인터로 순회할 땐 주로 \\0 체크를 써.')">문자열 길이만큼 반복</button>
+            <button class="quiz-option" onclick="checkQuiz('q6',this,'correct','맞아! C언어 문자열 끝에는 항상 \\0(null 문자)이 있어서, 이를 만나면 반복을 멈춰.')">*p == '\\0' 일 때</button>
+            <button class="quiz-option" onclick="checkQuiz('q6',this,'wrong','포인터가 NULL이 되는 게 아니라, 포인터가 가리키는 값(*p)이 \\0이 될 때야.')">포인터가 NULL일 때</button>
+          </div>
+          <div class="quiz-feedback" id="q6-fb"></div>
+        </div>
+      </div>
+    `
+  },
+  {
+    title: "자주 하는 실수 & 최종 요약",
+    short: "실수 & 정리",
+    content: () => `
+      <div class="chapter-header">
+        <div class="chapter-num">Chapter 07</div>
+        <div class="chapter-title-big">자주 하는 실수<br>& 최종 요약</div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">⚠️ 초기화 안 된 포인터</div>
+        <div class="code-block">
+          <div class="code-header"><div class="code-dots"><span></span><span></span><span></span></div><div class="code-lang">C — 위험!</div></div>
+          <pre><span class="ty">int</span> <span class="op">*</span><span class="va">p</span>;
+<span class="op">*</span><span class="va">p</span> = <span class="nu">10</span>;  <span class="cm">// p가 어디를 가리키는지 모름 → 충돌!</span></pre>
+        </div>
+        <div class="info-card error">
+          <div class="info-card-title">❌ 매우 위험</div>
+          <p>초기화 없이 포인터를 역참조하면 <strong>세그멘테이션 폴트(Segfault)</strong>가 발생해!</p>
+        </div>
+        <div class="code-block">
+          <div class="code-header"><div class="code-dots"><span></span><span></span><span></span></div><div class="code-lang">C — 올바른 방법</div></div>
+          <pre><span class="ty">int</span> <span class="va">a</span> = <span class="nu">10</span>;
+<span class="ty">int</span> <span class="op">*</span><span class="va">p</span> = <span class="op">&</span><span class="va">a</span>;   <span class="cm">// 반드시 주소로 초기화!</span>
+
+<span class="cm">// 또는 나중에 쓸 경우</span>
+<span class="ty">int</span> <span class="op">*</span><span class="va">p</span> = <span class="kw">NULL</span>; <span class="cm">// NULL로 안전하게 초기화</span></pre>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">⚠️ 주소가 아닌 값을 넣는 실수</div>
+        <div class="code-block">
+          <div class="code-header"><div class="code-dots"><span></span><span></span><span></span></div><div class="code-lang">C</div></div>
+          <pre><span class="ty">int</span> <span class="va">a</span> = <span class="nu">10</span>;
+
+<span class="ty">int</span> <span class="op">*</span><span class="va">p</span> = <span class="va">a</span>;   <span class="cm">// ❌ 틀렸어! 주소가 아닌 값을 넣음</span>
+<span class="ty">int</span> <span class="op">*</span><span class="va">p</span> = <span class="op">&</span><span class="va">a</span>;  <span class="cm">// ✅ 맞아! &a는 a의 주소</span></pre>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">p와 *p 헷갈리지 않는 법</div>
+        <div class="info-card">
+          <div class="info-card-title">암기 공식</div>
+          <p><code>p</code> = 지도 (주소, 어디 있는지) &nbsp;|&nbsp; <code>*p</code> = 그 집에 있는 물건 (실제 값)</p>
+        </div>
+        <table class="ptr-table" style="margin-top:12px">
+          <tr><th>표현</th><th>의미</th><th>출력 형식</th></tr>
+          <tr><td>p</td><td>주소값</td><td>%p</td></tr>
+          <tr><td>*p</td><td>그 주소의 값</td><td>%d, %c 등</td></tr>
+          <tr><td>&변수</td><td>변수의 주소</td><td>%p</td></tr>
+        </table>
+      </div>
+
+      <div class="section">
+        <div class="section-title">📚 전체 요약</div>
+        <ul class="styled">
+          <li>포인터는 <strong>주소를 저장하는 변수</strong></li>
+          <li><code>&변수</code> → 변수의 주소를 가져옴</li>
+          <li><code>*포인터</code> → 그 주소에 있는 실제 값</li>
+          <li>포인터를 쓰면 <strong>원본값 수정</strong> 가능</li>
+          <li>함수에 <code>&a</code>를 전달하면 <strong>원본 직접 수정</strong></li>
+          <li>배열 이름은 <strong>첫 원소 주소</strong>처럼 동작</li>
+          <li><code>arr[i]</code>와 <code>*(arr+i)</code>는 동일</li>
+          <li>문자열 끝엔 항상 <code>'\\0'</code>이 있음</li>
+        </ul>
+      </div>
+
+      <div class="section">
+        <div class="section-title">🧠 최종 확인 퀴즈</div>
+        <div class="quiz-box" id="q7">
+          <div class="quiz-question">다음 코드의 최종 출력값은?</div>
+          <div class="quiz-code">void addOne(int *x) {<br>&nbsp;&nbsp;(*x)++;<br>}<br><br>int main() {<br>&nbsp;&nbsp;int num = 10;<br>&nbsp;&nbsp;addOne(&num);<br>&nbsp;&nbsp;addOne(&num);<br>&nbsp;&nbsp;printf("%d", num);<br>}</div>
+          <div class="quiz-options">
+            <button class="quiz-option" onclick="checkQuiz('q7',this,'wrong','addOne을 두 번 호출하면 +1이 두 번 적용돼!')">11</button>
+            <button class="quiz-option" onclick="checkQuiz('q7',this,'correct','맞아! &num을 넘기니까 원본이 수정돼. 10 → 11 → 12 로 두 번 증가!')">12</button>
+            <button class="quiz-option" onclick="checkQuiz('q7',this,'wrong','포인터로 원본에 접근하니까 값이 바뀌어!')">10</button>
+          </div>
+          <div class="quiz-feedback" id="q7-fb"></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="info-card" style="text-align:center;padding:28px">
+          <div class="info-card-title" style="text-align:center">🎉 완료!</div>
+          <p style="font-size:16px;color:var(--text);margin-bottom:8px"><strong>C언어 포인터 완전 기초를 마쳤어!</strong></p>
+          <p style="font-size:13px">다음 단계: 구조체 포인터, 동적 할당(malloc/free)을 공부해봐.</p>
+        </div>
+      </div>
+    `
+  }
+];
+
+let current = 0;
+const done = new Set();
+
+function renderSidebar() {
+  const list = document.getElementById('chapterList');
+  list.innerHTML = chapters.map((ch, i) => `
+    <div class="chapter-item ${i === current ? 'active' : ''} ${done.has(i) ? 'done' : ''}" onclick="goTo(${i})">
+      <div class="ch-dot">${done.has(i) ? '✓' : i + 1}</div>
+      <div class="ch-text">${ch.short}</div>
+    </div>
+  `).join('');
+}
+
+function renderContent() {
+  const ch = chapters[current];
+  document.getElementById('contentArea').innerHTML = ch.content();
+  document.getElementById('topChNum').textContent = `챕터 ${current + 1}`;
+  document.getElementById('topTitle').textContent = ch.title;
+  document.getElementById('navCounter').textContent = `${current + 1} / ${chapters.length}`;
+  document.getElementById('prevBtn').disabled = current === 0;
+  document.getElementById('nextBtn').textContent = current === chapters.length - 1 ? '✓ 완료' : '다음 →';
+
+  // animate mem cells
+  document.querySelectorAll('.mem-cell').forEach((el, i) => {
+    el.style.animationDelay = (i * 0.07 + 0.1) + 's';
+  });
+
+  // scroll to top
+  document.getElementById('contentArea').scrollTop = 0;
+
+  // update progress
+  const pct = Math.round((done.size / chapters.length) * 100);
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = `${done.size} / ${chapters.length} 완료`;
+}
+
+function navigate(dir) {
+  done.add(current);
+  current = Math.max(0, Math.min(chapters.length - 1, current + dir));
+  renderSidebar();
+  renderContent();
+}
+
+function goTo(idx) {
+  current = idx;
+  renderSidebar();
+  renderContent();
+}
+
+function runDemo(id) {
+  const out = document.getElementById(id + '-out');
+  if (out) {
+    out.classList.add('visible');
+  }
+}
+
+function checkQuiz(id, btn, result, msg) {
+  const box = document.getElementById(id);
+  const fb = document.getElementById(id + '-fb');
+  if (box.dataset.answered) return;
+  box.dataset.answered = '1';
+
+  btn.classList.add(result);
+  fb.innerHTML = (result === 'correct' ? '✅ ' : '❌ ') + msg;
+  fb.className = 'quiz-feedback show ' + (result === 'correct' ? 'ok' : 'fail');
+
+  // disable all options
+  box.querySelectorAll('.quiz-option').forEach(b => b.style.pointerEvents = 'none');
+}
+
+// Init
+renderSidebar();
+renderContent();
+</script>
+</body>
+</html>
